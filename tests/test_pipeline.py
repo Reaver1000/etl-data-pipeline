@@ -75,6 +75,35 @@ def test_api_extractor_request_failure_captured():
     assert "down" in result.errors[0]
 
 
+def test_api_extractor_rejects_non_list_data():
+    with patch("etl_pipeline.requests.get", return_value=_mock_response({"data": {"id": 1}})):
+        result = APIExtractor({"source_name": "api", "base_url": "https://x"}).extract()
+
+    assert not result.success
+    assert result.data == []
+    assert "list of JSON objects" in result.errors[0]
+
+
+def test_api_extractor_rejects_non_object_records():
+    with patch("etl_pipeline.requests.get", return_value=_mock_response([{"id": 1}, "bad"])):
+        result = APIExtractor({"source_name": "api", "base_url": "https://x"}).extract()
+
+    assert not result.success
+    assert result.data == []
+    assert "list of JSON objects" in result.errors[0]
+
+
+def test_api_extractor_invalid_json_captured():
+    response = _mock_response(None)
+    response.json.side_effect = ValueError("bad json")
+    with patch("etl_pipeline.requests.get", return_value=response):
+        result = APIExtractor({"source_name": "api", "base_url": "https://x"}).extract()
+
+    assert not result.success
+    assert result.data == []
+    assert "bad json" in result.errors[0]
+
+
 # ---------- Transformers ----------
 
 def test_cleaner_drops_null_rows():
