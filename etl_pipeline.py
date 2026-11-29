@@ -118,12 +118,20 @@ class APIExtractor(Extractor):
             response.raise_for_status()
             result = response.json()
             if isinstance(result, dict):
-                data = result.get("data", result.get("items", [result]))
+                records = result.get("data", result.get("items", [result]))
             elif isinstance(result, list):
-                data = result
+                records = result
             else:
-                data = [result]
+                records = [result]
+            if not isinstance(records, list) or any(
+                not isinstance(item, dict) for item in records
+            ):
+                raise ValueError("API response must be a list of JSON objects.")
+            data = records
             logger.info("Extracted %d records from %s", len(data), self.source_name)
+        except ValueError as e:
+            errors.append(f"API response error: {e}")
+            logger.error("Extraction error for %s: %s", self.source_name, e)
         except requests.RequestException as e:
             errors.append(f"API request failed: {e}")
             logger.error("Extraction error for %s: %s", self.source_name, e)
